@@ -1,0 +1,1287 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="ProPortion" />
+  <meta name="theme-color" content="#F8F7F4" />
+  <title>ProPortion 比例美學分析儀</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Noto Sans TC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            warmbg: '#F8F7F4',
+            cardbg: '#FFFFFF',
+            taupe: '#3A332E',
+            taupeLight: '#6B625B',
+            sage: '#5E826B',
+            gold: '#C29B56',
+            softBorder: '#EAE6DF'
+          },
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans TC', '-apple-system', 'BlinkMacSystemFont', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    * {
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+    html, body {
+      background-color: #EFECE6;
+      color: #3A332E;
+      font-family: 'Inter', 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+      overscroll-behavior-y: none;
+    }
+    /* Mobile app shell */
+    .app-shell {
+      max-width: 460px;
+      min-height: 100dvh;
+      margin: 0 auto;
+      background-color: #F8F7F4;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 20px 50px rgba(58, 51, 46, 0.08);
+    }
+    @media (max-width: 460px) {
+      .app-shell {
+        max-width: 100%;
+        box-shadow: none;
+      }
+    }
+    /* Hide scrollbar for clean mobile feel */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    /* Custom subtle animations */
+    @keyframes pulseSoft {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.45; }
+    }
+    .animate-pulse-soft {
+      animation: pulseSoft 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    }
+    .safe-bottom {
+      padding-bottom: env(safe-area-inset-bottom, 12px);
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-taupe selection:text-white">
+
+  <!-- Main Mobile App Shell -->
+  <div class="app-shell">
+
+    <!-- Top Header -->
+    <header class="sticky top-0 z-30 bg-warmbg/90 backdrop-blur-md border-b border-softBorder px-5 pt-4 pb-3">
+      <div class="flex items-center justify-between">
+        <div>
+          <h1 class="text-lg font-bold tracking-tight text-taupe flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-gold inline-block"></span>
+            ProPortion
+          </h1>
+          <p class="text-[11px] text-taupeLight tracking-wide">比例美學分析儀 · AI 視覺量測</p>
+        </div>
+        <!-- Model Status Pill -->
+        <div id="modelStatusPill" class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white border border-softBorder text-[11px] font-medium text-taupeLight shadow-sm">
+          <span id="modelStatusDot" class="w-2 h-2 rounded-full bg-gold animate-pulse-soft"></span>
+          <span id="modelStatusText">載入 AI 模型...</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 max-w-[90%] w-max px-4 py-2.5 rounded-2xl bg-taupe text-white text-xs font-medium shadow-lg opacity-0 pointer-events-none transition-all duration-300 translate-y-2">
+      提示訊息
+    </div>
+
+    <!-- Main Scrollable Content Area -->
+    <main class="flex-1 overflow-y-auto no-scrollbar pb-24">
+
+      <!-- ========================================== -->
+      <!-- TAB 1: 即時檢測 (Camera & Live Analysis)    -->
+      <!-- ========================================== -->
+      <section id="tab-camera" class="px-4 pt-4 space-y-4">
+
+        <!-- Mode Segmented Control -->
+        <div class="bg-[#ECE9E2] p-1 rounded-2xl grid grid-cols-2 gap-1">
+          <button id="btnModeFace" onclick="setAnalysisMode('face')" class="py-2.5 rounded-xl text-xs font-semibold transition-all bg-white text-taupe shadow-sm">
+            五官黃金比例
+          </button>
+          <button id="btnModeBody" onclick="setAnalysisMode('body')" class="py-2.5 rounded-xl text-xs font-semibold transition-all text-taupeLight hover:text-taupe">
+            全身頭身比
+          </button>
+        </div>
+
+        <!-- Anti-Retouching & Sensor Controls Card -->
+        <div class="bg-white rounded-2xl p-3.5 border border-softBorder shadow-sm space-y-3">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <div class="w-7 h-7 rounded-xl bg-warmbg flex items-center justify-center text-taupe">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z"/></svg>
+              </div>
+              <div>
+                <p class="text-xs font-semibold text-taupe">嚴格原相機防偽模式</p>
+                <p id="strictModeDesc" class="text-[10px] text-taupeLight">禁用相簿匯入，啟用姿態與水平防拉腿鎖定</p>
+              </div>
+            </div>
+            <!-- Toggle Switch -->
+            <button id="toggleStrictBtn" onclick="toggleStrictMode()" class="w-11 h-6 rounded-full bg-sage transition-colors relative flex items-center px-0.5" aria-label="切換嚴格原相機模式">
+              <span id="toggleStrictKnob" class="w-5 h-5 rounded-full bg-white shadow transform translate-x-5 transition-transform"></span>
+            </button>
+          </div>
+
+          <!-- Gyroscope & Desktop Override Row -->
+          <div class="pt-2.5 border-t border-softBorder flex flex-wrap items-center justify-between gap-2 text-[11px]">
+            <div class="flex items-center gap-1.5">
+              <span id="gyroBadgeDot" class="w-2 h-2 rounded-full bg-gold"></span>
+              <span id="gyroStatusText" class="text-taupeLight font-medium">陀螺儀：待命</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="btnRequestGyro" onclick="requestGyroPermission()" class="px-2.5 py-1 rounded-lg bg-warmbg hover:bg-[#EAE6DF] text-taupe font-medium transition">
+                啟用水平儀
+              </button>
+              <label class="flex items-center gap-1 cursor-pointer text-taupeLight select-none">
+                <input id="desktopOverrideCheck" type="checkbox" checked class="accent-taupe rounded" onchange="updateCaptureButtonState()" />
+                <span>桌面/免感測解鎖</span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Camera Viewport Container -->
+        <div class="relative rounded-3xl overflow-hidden bg-[#1F1C1A] aspect-[3/4] w-full shadow-md border border-softBorder">
+          <!-- Live Video -->
+          <video id="webcamVideo" autoplay playsinline muted class="w-full h-full object-cover"></video>
+          <!-- Live AI Overlay Canvas -->
+          <canvas id="overlayCanvas" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
+
+          <!-- Empty / Camera Off State -->
+          <div id="cameraPlaceholder" class="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-[#26221F]/95 text-white">
+            <div class="w-14 h-14 rounded-2xl bg-white/10 flex items-center justify-center mb-3">
+              <svg class="w-7 h-7 text-gold" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6.827 6.175A2.31 2.31 0 015.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 00-1.134-.175 2.31 2.31 0 01-1.64-1.055l-.822-1.316a2.192 2.192 0 00-1.736-1.039 48.774 48.774 0 00-5.232 0 2.192 2.192 0 00-1.736 1.039l-.821 1.316z"/><path stroke-linecap="round" stroke-linejoin="round" d="M16.5 12.75a4.5 4.5 0 11-9 0 4.5 4.5 0 019 0z"/></svg>
+            </div>
+            <p class="text-sm font-semibold mb-1">啟動原相機進行比例量測</p>
+            <p class="text-[11px] text-white/70 mb-4 leading-relaxed">所有 AI 運算皆於本機瀏覽器即時完成<br/>照片絕不上傳至任何外部伺服器</p>
+            <button onclick="startCamera()" class="px-5 py-2.5 rounded-2xl bg-white text-taupe text-xs font-semibold shadow active:scale-95 transition">
+              開啟相機鏡頭
+            </button>
+          </div>
+
+          <!-- Top HUD: Head Pose / Body Detection Status -->
+          <div id="liveHudTop" class="hidden absolute top-3 left-3 right-3 flex items-center justify-between gap-2 pointer-events-none">
+            <div id="posePill" class="px-3 py-1.5 rounded-xl bg-black/55 backdrop-blur-md text-white text-[11px] font-medium flex items-center gap-1.5">
+              <span id="poseDot" class="w-2 h-2 rounded-full bg-gold"></span>
+              <span id="poseText">偵測中...</span>
+            </div>
+            <button onclick="switchCamera()" class="pointer-events-auto w-9 h-9 rounded-xl bg-black/55 backdrop-blur-md text-white flex items-center justify-center active:scale-90 transition" title="切換前後鏡頭">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99"/></svg>
+            </button>
+          </div>
+
+          <!-- Center Framing Guide -->
+          <div id="framingGuide" class="hidden absolute inset-0 pointer-events-none flex items-center justify-center">
+            <!-- Face Oval Guide -->
+            <div id="faceGuideOval" class="w-52 h-68 border-2 border-dashed border-white/50 rounded-[50%] transition-colors duration-300" style="height: 17rem;"></div>
+            <!-- Body Full Frame Guide -->
+            <div id="bodyGuideBox" class="hidden w-[72%] h-[86%] border-2 border-dashed border-white/45 rounded-3xl flex flex-col justify-between items-center py-3 text-[10px] text-white/75 font-medium">
+              <span>頭頂對齊此處</span>
+              <span>腳跟對齊此處</span>
+            </div>
+          </div>
+
+          <!-- Bottom Live Metrics Preview Strip -->
+          <div id="liveHudBottom" class="hidden absolute bottom-3 left-3 right-3 px-3.5 py-2.5 rounded-2xl bg-black/60 backdrop-blur-md text-white flex items-center justify-between text-[11px]">
+            <div id="liveMetricLeft" class="font-medium">等待目標進入畫面...</div>
+            <div id="liveMetricRight" class="text-gold font-semibold">--</div>
+          </div>
+        </div>
+
+        <!-- Capture & Upload Action Bar -->
+        <div class="space-y-2.5">
+          <button id="btnCapture" onclick="captureAndAnalyze()" disabled class="w-full py-3.5 rounded-2xl bg-taupe text-white text-sm font-semibold shadow-md disabled:opacity-40 active:scale-[0.98] transition flex items-center justify-center gap-2">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5" fill="currentColor"/></svg>
+            <span id="btnCaptureText">擷取並生成比例報告</span>
+          </button>
+
+          <!-- Gallery Upload (Visible only when Strict Mode is OFF) -->
+          <div id="galleryUploadBox" class="hidden">
+            <label class="w-full py-3 rounded-2xl bg-white border border-dashed border-taupe/40 text-taupe text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer hover:bg-warmbg transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"/></svg>
+              <span>從相簿選擇照片測試（將標記為非原相機）</span>
+              <input id="photoUploadInput" type="file" accept="image/*" class="hidden" onchange="handlePhotoUpload(event)" />
+            </label>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- ========================================== -->
+      <!-- TAB 2: 分析報告 (Annotated Report View)     -->
+      <!-- ========================================== -->
+      <section id="tab-report" class="hidden px-4 pt-4 space-y-4">
+
+        <!-- Empty Report State -->
+        <div id="reportEmptyState" class="bg-white rounded-3xl p-8 border border-softBorder text-center space-y-3 mt-4">
+          <div class="w-14 h-14 rounded-2xl bg-warmbg mx-auto flex items-center justify-center text-taupeLight">
+            <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z"/></svg>
+          </div>
+          <h2 class="text-sm font-bold text-taupe">尚未產生分析報告</h2>
+          <p class="text-xs text-taupeLight leading-relaxed">請先至「即時檢測」頁面拍攝五官或全身照片，系統將自動繪製比例標線與美學建議。</p>
+          <button onclick="switchTab('camera')" class="px-5 py-2.5 rounded-2xl bg-taupe text-white text-xs font-semibold">
+            前往即時檢測
+          </button>
+        </div>
+
+        <!-- Populated Report Content -->
+        <div id="reportContent" class="hidden space-y-4">
+
+          <!-- Score & Verification Summary Card -->
+          <div class="bg-white rounded-3xl p-5 border border-softBorder shadow-sm">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <span id="reportVerifyBadge" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-semibold bg-sage/15 text-sage mb-2">
+                  ● 原相機即時認證
+                </span>
+                <h2 id="reportTitle" class="text-base font-bold text-taupe">五官黃金比例分析</h2>
+                <p id="reportTimestamp" class="text-[11px] text-taupeLight mt-0.5">--</p>
+              </div>
+              <div class="text-right">
+                <div class="text-[10px] text-taupeLight font-medium">美學和諧指數</div>
+                <div class="flex items-baseline justify-end gap-0.5">
+                  <span id="reportScore" class="text-3xl font-bold text-taupe tracking-tight">0</span>
+                  <span class="text-xs text-taupeLight">/100</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Annotated Snapshot Canvas Card -->
+          <div class="bg-white rounded-3xl p-3 border border-softBorder shadow-sm space-y-2.5">
+            <div class="flex items-center justify-between px-1">
+              <span class="text-xs font-semibold text-taupe">比例標線視圖</span>
+              <label class="flex items-center gap-1.5 text-[11px] text-taupeLight cursor-pointer select-none">
+                <input id="toggleGuidesCheck" type="checkbox" checked class="accent-taupe rounded" onchange="renderReportCanvas()" />
+                <span>顯示量測輔助線</span>
+              </label>
+            </div>
+            <div class="rounded-2xl overflow-hidden bg-[#1F1C1A] relative">
+              <canvas id="reportCanvas" class="w-full h-auto block"></canvas>
+            </div>
+            <button onclick="downloadReportCard()" class="w-full py-2.5 rounded-xl bg-warmbg hover:bg-[#EAE6DF] text-taupe text-xs font-semibold transition flex items-center justify-center gap-1.5">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"/></svg>
+              <span>下載分析圖卡 (PNG)</span>
+            </button>
+          </div>
+
+          <!-- Detailed Metrics Breakdown -->
+          <div class="bg-white rounded-3xl p-5 border border-softBorder shadow-sm space-y-4">
+            <h3 class="text-xs font-bold text-taupe tracking-wide uppercase">各項比例數據拆解</h3>
+            <div id="metricsBreakdownList" class="space-y-3.5">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+
+          <!-- Constructive Styling & Photography Tips -->
+          <div class="bg-white rounded-3xl p-5 border border-softBorder shadow-sm space-y-2.5">
+            <h3 class="text-xs font-bold text-taupe flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-gold"></span>
+              個人化風格與拍攝建議
+            </h3>
+            <ul id="stylingTipsList" class="space-y-2 text-xs text-taupeLight leading-relaxed list-disc pl-4">
+              <!-- Populated dynamically -->
+            </ul>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- ========================================== -->
+      <!-- TAB 3: 打包與說明 (PWA & Native Guide)      -->
+      <!-- ========================================== -->
+      <section id="tab-guide" class="hidden px-4 pt-4 space-y-4">
+
+        <!-- Instant Mobile Install (PWA) -->
+        <div class="bg-white rounded-3xl p-5 border border-softBorder shadow-sm space-y-3">
+          <div class="flex items-center gap-2">
+            <span class="px-2 py-0.5 rounded-md bg-sage/15 text-sage text-[10px] font-bold">最快使用</span>
+            <h2 class="text-sm font-bold text-taupe">一鍵安裝到手機桌面 (PWA)</h2>
+          </div>
+          <p class="text-xs text-taupeLight leading-relaxed">
+            本工具已內建行動裝置全螢幕設定，將此頁面部署至 HTTPS 網址（如 GitHub Pages、Vercel 或 Netlify）後，即可直接安裝為手機 App：
+          </p>
+          <div class="grid grid-cols-1 gap-2.5 pt-1">
+            <div class="p-3 rounded-2xl bg-warmbg space-y-1">
+              <p class="text-xs font-semibold text-taupe">iPhone (Safari)</p>
+              <p class="text-[11px] text-taupeLight">點擊底部「分享」圖示 → 往下滑選擇「加入主畫面」→ 點擊右上角「新增」。</p>
+            </div>
+            <div class="p-3 rounded-2xl bg-warmbg space-y-1">
+              <p class="text-xs font-semibold text-taupe">Android (Chrome)</p>
+              <p class="text-[11px] text-taupeLight">點擊右上角「⋮」選單 → 選擇「安裝應用程式」或「加到主畫面」。</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Export Standalone HTML -->
+        <div class="bg-white rounded-3xl p-5 border border-softBorder shadow-sm space-y-3">
+          <h2 class="text-sm font-bold text-taupe">下載獨立網頁檔 (.html)</h2>
+          <p class="text-xs text-taupeLight leading-relaxed">
+            將目前完整的單一檔案程式碼匯出保存，可直接上傳至任何靜態網站託管服務，或作為打包原生 App 的核心網頁資源。
+          </p>
+          <button onclick="downloadStandaloneHtml()" class="w-full py-3 rounded-2xl bg-taupe text-white text-xs font-semibold shadow-sm active:scale-[0.98] transition">
+            下載 proportion_app.html
+          </button>
+        </div>
+
+        <!-- Capacitor Native App Packaging Guide -->
+        <div class="bg-white rounded-3xl p-5 border border-softBorder shadow-sm space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold text-taupe">打包成 iOS / Android 原生 App</h2>
+            <button onclick="copyCapacitorGuide()" class="px-2.5 py-1 rounded-lg bg-warmbg text-[11px] font-semibold text-taupe hover:bg-[#EAE6DF] transition">
+              複製指令
+            </button>
+          </div>
+          <p class="text-xs text-taupeLight leading-relaxed">
+            若需上架 App Store / Google Play，可使用 Capacitor 將下載的檔案（改名為 <code class="bg-warmbg px-1 rounded">index.html</code> 放入 <code class="bg-warmbg px-1 rounded">www/</code> 資料夾）快速封裝：
+          </p>
+          <pre id="capacitorCode" class="p-3.5 rounded-2xl bg-[#26221F] text-[#EAE6DF] text-[11px] overflow-x-auto leading-relaxed font-mono">npm init -y
+npm install @capacitor/core @capacitor/cli
+npx cap init ProPortion com.example.proportion --web-dir=www
+npm install @capacitor/ios @capacitor/android
+npx cap add ios
+npx cap add android
+npx cap sync
+npx cap open ios</pre>
+        </div>
+
+        <!-- Privacy Notice -->
+        <div class="px-2 pb-4 text-center text-[11px] text-taupeLight leading-relaxed">
+          ProPortion 採用本機端 MediaPipe WASM 推論引擎。<br/>
+          所有量測數據僅供個人穿搭、妝容與攝影構圖參考，不具醫療或絕對審美評斷意義。
+        </div>
+
+      </section>
+
+    </main>
+
+    <!-- Fixed Bottom Navigation Bar -->
+    <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[460px] bg-white/95 backdrop-blur-md border-t border-softBorder px-4 pt-2 pb-2 safe-bottom z-40">
+      <div class="grid grid-cols-3 gap-2">
+        <button id="nav-camera" onclick="switchTab('camera')" class="flex flex-col items-center justify-center py-1.5 rounded-xl text-taupe font-semibold transition">
+          <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6.827 6.175A2.31 2.31 0 015.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 00-1.134-.175 2.31 2.31 0 01-1.64-1.055l-.822-1.316a2.192 2.192 0 00-1.736-1.039 48.774 48.774 0 00-5.232 0 2.192 2.192 0 00-1.736 1.039l-.821 1.316z"/><path stroke-linecap="round" stroke-linejoin="round" d="M16.5 12.75a4.5 4.5 0 11-9 0 4.5 4.5 0 019 0z"/></svg>
+          <span class="text-[10px]">即時檢測</span>
+        </button>
+
+        <button id="nav-report" onclick="switchTab('report')" class="flex flex-col items-center justify-center py-1.5 rounded-xl text-taupeLight hover:text-taupe transition relative">
+          <span id="reportBadgeDot" class="hidden absolute top-1 right-6 w-2 h-2 rounded-full bg-gold"></span>
+          <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z"/></svg>
+          <span class="text-[10px]">分析報告</span>
+        </button>
+
+        <button id="nav-guide" onclick="switchTab('guide')" class="flex flex-col items-center justify-center py-1.5 rounded-xl text-taupeLight hover:text-taupe transition">
+          <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 1.5H8.25A2.25 2.25 0 006 3.75v16.5a2.25 2.25 0 002.25 2.25h7.5A2.25 2.25 0 0018 20.25V3.75a2.25 2.25 0 00-2.25-2.25H13.5m-3 0V3h3V1.5m-3 0h3m-3 18.75h3"/></svg>
+          <span class="text-[10px]">打包與說明</span>
+        </button>
+      </div>
+    </nav>
+
+  </div>
+
+  <!-- Main Application Logic (ES Module) -->
+  <script type="module">
+    import {
+      FilesetResolver,
+      FaceLandmarker,
+      PoseLandmarker
+    } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+
+    // ==========================================
+    // Application State
+    // ==========================================
+    const state = {
+      activeTab: 'camera',
+      analysisMode: 'face', // 'face' | 'body'
+      strictMode: true,
+      facingMode: 'user',
+      modelsReady: false,
+      faceLandmarker: null,
+      poseLandmarker: null,
+      runningMode: 'VIDEO',
+      stream: null,
+      rafId: null,
+      lastVideoTime: -1,
+      latestLandmarks: null,
+      latestFaceMatrix: null,
+      headPoseOk: false,
+      gyroActive: false,
+      gyroLevelOk: true,
+      gyroBeta: 90,
+      gyroGamma: 0,
+      // Last captured report data
+      report: null
+    };
+
+    // DOM Elements
+    const videoEl = document.getElementById('webcamVideo');
+    const overlayCanvas = document.getElementById('overlayCanvas');
+    const overlayCtx = overlayCanvas.getContext('2d');
+    const reportCanvas = document.getElementById('reportCanvas');
+    const reportCtx = reportCanvas.getContext('2d');
+
+    // ==========================================
+    // Utility: Toast Notification
+    // ==========================================
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('opacity-0', 'translate-y-2');
+      el.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.remove('opacity-100', 'translate-y-0');
+        el.classList.add('opacity-0', 'translate-y-2');
+      }, 2800);
+    }
+
+    // ==========================================
+    // 1. Initialize MediaPipe Vision Models
+    // ==========================================
+    async function initModels() {
+      const dot = document.getElementById('modelStatusDot');
+      const txt = document.getElementById('modelStatusText');
+      try {
+        txt.textContent = '載入 WASM 核心...';
+        const vision = await FilesetResolver.forVisionTasks(
+          "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
+        );
+
+        txt.textContent = '載入五官模型...';
+        state.faceLandmarker = await FaceLandmarker.createFromOptions(vision, {
+          baseOptions: {
+            modelAssetPath: "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task",
+            delegate: "GPU"
+          },
+          outputFaceTransformationMatrixes: true,
+          runningMode: "VIDEO",
+          numFaces: 1
+        });
+
+        txt.textContent = '載入骨架模型...';
+        state.poseLandmarker = await PoseLandmarker.createFromOptions(vision, {
+          baseOptions: {
+            modelAssetPath: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",
+            delegate: "GPU"
+          },
+          runningMode: "VIDEO",
+          numPoses: 1
+        });
+
+        state.modelsReady = true;
+        dot.classList.remove('bg-gold', 'animate-pulse-soft');
+        dot.classList.add('bg-sage');
+        txt.textContent = 'AI 引擎就緒';
+        updateCaptureButtonState();
+      } catch (err) {
+        console.error('Model init error:', err);
+        dot.classList.remove('bg-gold', 'animate-pulse-soft');
+        dot.classList.add('bg-red-500');
+        txt.textContent = '模型載入失敗';
+        showToast('AI 模型載入失敗，請確認網路連線後重新整理');
+      }
+    }
+
+    async function ensureRunningMode(targetMode) {
+      if (state.runningMode === targetMode) return;
+      if (state.faceLandmarker) await state.faceLandmarker.setOptions({ runningMode: targetMode });
+      if (state.poseLandmarker) await state.poseLandmarker.setOptions({ runningMode: targetMode });
+      state.runningMode = targetMode;
+    }
+
+    // ==========================================
+    // 2. Navigation & Mode Switching
+    // ==========================================
+    window.switchTab = function(tabName) {
+      state.activeTab = tabName;
+      ['camera', 'report', 'guide'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tabName);
+        const navBtn = document.getElementById(`nav-${t}`);
+        if (t === tabName) {
+          navBtn.classList.add('text-taupe', 'font-semibold');
+          navBtn.classList.remove('text-taupeLight');
+        } else {
+          navBtn.classList.remove('text-taupe', 'font-semibold');
+          navBtn.classList.add('text-taupeLight');
+        }
+      });
+
+      if (tabName === 'report') {
+        document.getElementById('reportBadgeDot').classList.add('hidden');
+        if (state.report) renderReportCanvas();
+      }
+      if (tabName !== 'camera') {
+        stopCameraLoop();
+      } else if (state.stream) {
+        startCameraLoop();
+      }
+    };
+
+    window.setAnalysisMode = function(mode) {
+      state.analysisMode = mode;
+      const btnFace = document.getElementById('btnModeFace');
+      const btnBody = document.getElementById('btnModeBody');
+      const faceOval = document.getElementById('faceGuideOval');
+      const bodyBox = document.getElementById('bodyGuideBox');
+
+      if (mode === 'face') {
+        btnFace.className = 'py-2.5 rounded-xl text-xs font-semibold transition-all bg-white text-taupe shadow-sm';
+        btnBody.className = 'py-2.5 rounded-xl text-xs font-semibold transition-all text-taupeLight hover:text-taupe';
+        faceOval.classList.remove('hidden');
+        bodyBox.classList.add('hidden');
+      } else {
+        btnBody.className = 'py-2.5 rounded-xl text-xs font-semibold transition-all bg-white text-taupe shadow-sm';
+        btnFace.className = 'py-2.5 rounded-xl text-xs font-semibold transition-all text-taupeLight hover:text-taupe';
+        faceOval.classList.add('hidden');
+        bodyBox.classList.remove('hidden');
+      }
+      state.latestLandmarks = null;
+      showToast(mode === 'face' ? '已切換至：五官黃金比例模式' : '已切換至：全身頭身比模式');
+    };
+
+    window.toggleStrictMode = function() {
+      state.strictMode = !state.strictMode;
+      const btn = document.getElementById('toggleStrictBtn');
+      const knob = document.getElementById('toggleStrictKnob');
+      const desc = document.getElementById('strictModeDesc');
+      const uploadBox = document.getElementById('galleryUploadBox');
+
+      if (state.strictMode) {
+        btn.classList.remove('bg-[#D6D1C7]');
+        btn.classList.add('bg-sage');
+        knob.classList.add('translate-x-5');
+        desc.textContent = '禁用相簿匯入，啟用姿態與水平防拉腿鎖定';
+        uploadBox.classList.add('hidden');
+      } else {
+        btn.classList.remove('bg-sage');
+        btn.classList.add('bg-[#D6D1C7]');
+        knob.classList.remove('translate-x-5');
+        desc.textContent = '相簿測試模式：可匯入照片（報告將標註未防偽）';
+        uploadBox.classList.remove('hidden');
+      }
+      updateCaptureButtonState();
+    };
+
+    // ==========================================
+    // 3. Gyroscope Leveler (Anti-Tilt)
+    // ==========================================
+    function handleOrientation(e) {
+      if (e.beta === null || e.gamma === null) return;
+      state.gyroActive = true;
+      state.gyroBeta = e.beta;
+      state.gyroGamma = e.gamma;
+
+      // Target: vertical phone (beta ~90 ±6°, gamma ~0 ±6°)
+      const betaOk = Math.abs(e.beta - 90) <= 6;
+      const gammaOk = Math.abs(e.gamma) <= 6;
+      state.gyroLevelOk = betaOk && gammaOk;
+
+      const dot = document.getElementById('gyroBadgeDot');
+      const txt = document.getElementById('gyroStatusText');
+
+      if (state.gyroLevelOk) {
+        dot.className = 'w-2 h-2 rounded-full bg-sage';
+        txt.textContent = `水平垂直 (${Math.round(e.beta)}°)`;
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-red-500';
+        txt.textContent = `請保持手機垂直 (${Math.round(e.beta)}°)`;
+      }
+      updateCaptureButtonState();
+    }
+
+    window.requestGyroPermission = async function() {
+      try {
+        if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+          const res = await DeviceOrientationEvent.requestPermission();
+          if (res === 'granted') {
+            window.addEventListener('deviceorientation', handleOrientation);
+            showToast('已啟用陀螺儀水平儀');
+          } else {
+            showToast('未授予陀螺儀權限');
+          }
+        } else {
+          window.addEventListener('deviceorientation', handleOrientation);
+          showToast('已監聽裝置方向感測器');
+        }
+      } catch (err) {
+        console.warn(err);
+        showToast('此裝置不支援或未授權陀螺儀');
+      }
+    };
+
+    window.updateCaptureButtonState = function() {
+      const btn = document.getElementById('btnCapture');
+      const txt = document.getElementById('btnCaptureText');
+      const desktopOverride = document.getElementById('desktopOverrideCheck').checked;
+
+      if (!state.modelsReady || !state.stream) {
+        btn.disabled = true;
+        txt.textContent = state.modelsReady ? '請先開啟相機鏡頭' : 'AI 模型載入中...';
+        return;
+      }
+
+      if (state.strictMode && state.gyroActive && !state.gyroLevelOk && !desktopOverride) {
+        btn.disabled = true;
+        txt.textContent = '請先將手機拿直（防仰拍拉腿）';
+        return;
+      }
+
+      btn.disabled = false;
+      txt.textContent = '擷取並生成比例報告';
+    };
+
+    // ==========================================
+    // 4. Camera Management & Live Detection Loop
+    // ==========================================
+    window.startCamera = async function() {
+      try {
+        stopCameraStream();
+        const constraints = {
+          video: {
+            facingMode: state.facingMode,
+            width: { ideal: 1080 },
+            height: { ideal: 1440 }
+          },
+          audio: false
+        };
+        state.stream = await navigator.mediaDevices.getUserMedia(constraints);
+        videoEl.srcObject = state.stream;
+
+        // Mirror front camera for natural preview
+        videoEl.style.transform = state.facingMode === 'user' ? 'scaleX(-1)' : 'scaleX(1)';
+
+        await videoEl.play();
+        document.getElementById('cameraPlaceholder').classList.add('hidden');
+        document.getElementById('liveHudTop').classList.remove('hidden');
+        document.getElementById('framingGuide').classList.remove('hidden');
+        document.getElementById('liveHudBottom').classList.remove('hidden');
+
+        await ensureRunningMode('VIDEO');
+        updateCaptureButtonState();
+        startCameraLoop();
+      } catch (err) {
+        console.error('Camera error:', err);
+        showToast('無法開啟相機，請檢查瀏覽器相機權限');
+      }
+    };
+
+    window.switchCamera = function() {
+      state.facingMode = state.facingMode === 'user' ? 'environment' : 'user';
+      if (state.stream) startCamera();
+    };
+
+    function stopCameraLoop() {
+      if (state.rafId) {
+        cancelAnimationFrame(state.rafId);
+        state.rafId = null;
+      }
+    }
+
+    function stopCameraStream() {
+      stopCameraLoop();
+      if (state.stream) {
+        state.stream.getTracks().forEach(t => t.stop());
+        state.stream = null;
+      }
+    }
+
+    function startCameraLoop() {
+      stopCameraLoop();
+      const loop = () => {
+        if (!state.stream || state.activeTab !== 'camera') return;
+        if (videoEl.readyState >= 2 && state.modelsReady) {
+          if (overlayCanvas.width !== videoEl.videoWidth || overlayCanvas.height !== videoEl.videoHeight) {
+            overlayCanvas.width = videoEl.videoWidth;
+            overlayCanvas.height = videoEl.videoHeight;
+          }
+
+          const now = performance.now();
+          if (videoEl.currentTime !== state.lastVideoTime) {
+            state.lastVideoTime = videoEl.currentTime;
+            runLiveDetection(now);
+          }
+        }
+        state.rafId = requestAnimationFrame(loop);
+      };
+      state.rafId = requestAnimationFrame(loop);
+    }
+
+    function runLiveDetection(timestamp) {
+      overlayCtx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+      const isMirrored = state.facingMode === 'user';
+
+      if (state.analysisMode === 'face' && state.faceLandmarker) {
+        const res = state.faceLandmarker.detectForVideo(videoEl, timestamp);
+        if (res.faceLandmarks && res.faceLandmarks.length > 0) {
+          const lm = res.faceLandmarks[0];
+          const mat = res.facialTransformationMatrixes && res.facialTransformationMatrixes[0]
+            ? res.facialTransformationMatrixes[0].data
+            : null;
+          state.latestLandmarks = lm;
+          state.latestFaceMatrix = mat;
+
+          const pose = extractHeadPose(mat, lm);
+          const ok = Math.abs(pose.yaw) <= 8 && Math.abs(pose.pitch) <= 8 && Math.abs(pose.roll) <= 8;
+          state.headPoseOk = ok;
+
+          updateLiveHud(
+            ok,
+            ok ? '姿態端正 (±8°內)' : `請微調角度 (偏轉 ${Math.round(pose.yaw)}° / 抬低 ${Math.round(pose.pitch)}°)`,
+            '已鎖定 478 個五官特徵點',
+            ok ? '可擷取' : '調整中'
+          );
+
+          drawLiveFaceOverlay(overlayCtx, lm, overlayCanvas.width, overlayCanvas.height, isMirrored, ok);
+        } else {
+          state.latestLandmarks = null;
+          updateLiveHud(false, '未偵測到人臉', '請將臉部置於虛線框內', '--');
+        }
+      } else if (state.analysisMode === 'body' && state.poseLandmarker) {
+        const res = state.poseLandmarker.detectForVideo(videoEl, timestamp);
+        if (res.landmarks && res.landmarks.length > 0) {
+          const lm = res.landmarks[0];
+          state.latestLandmarks = lm;
+          const anklesVisible = (lm[27].visibility > 0.4 || lm[29].visibility > 0.4) && (lm[28].visibility > 0.4 || lm[30].visibility > 0.4);
+          updateLiveHud(
+            anklesVisible,
+            anklesVisible ? '全身骨架已完整鎖定' : '請退後讓雙腳進入畫面',
+            '已偵測 33 個骨架關節點',
+            anklesVisible ? '可擷取' : '距離過近'
+          );
+          drawLiveBodyOverlay(overlayCtx, lm, overlayCanvas.width, overlayCanvas.height, isMirrored);
+        } else {
+          state.latestLandmarks = null;
+          updateLiveHud(false, '未偵測到全身骨架', '請站立於鏡頭前並露出全身', '--');
+        }
+      }
+    }
+
+    function updateLiveHud(isGood, poseMsg, leftMsg, rightMsg) {
+      const dot = document.getElementById('poseDot');
+      const txt = document.getElementById('poseText');
+      const oval = document.getElementById('faceGuideOval');
+      dot.className = `w-2 h-2 rounded-full ${isGood ? 'bg-sage' : 'bg-gold'}`;
+      txt.textContent = poseMsg;
+      if (oval) {
+        oval.style.borderColor = isGood ? 'rgba(94, 130, 107, 0.9)' : 'rgba(255, 255, 255, 0.5)';
+      }
+      document.getElementById('liveMetricLeft').textContent = leftMsg;
+      document.getElementById('liveMetricRight').textContent = rightMsg;
+    }
+
+    // ==========================================
+    // 5. Math & Aesthetic Proportion Algorithms
+    // ==========================================
+    function extractHeadPose(matrix, lm) {
+      if (matrix && matrix.length === 16) {
+        // Column-major 4x4 rotation matrix
+        const r00 = matrix[0], r10 = matrix[1], r20 = matrix[2];
+        const r21 = matrix[6], r22 = matrix[10];
+        const pitch = Math.atan2(r21, r22) * (180 / Math.PI);
+        const yaw = Math.atan2(-r20, Math.sqrt(r21 * r21 + r22 * r22)) * (180 / Math.PI);
+        const roll = Math.atan2(r10, r00) * (180 / Math.PI);
+        return { yaw, pitch, roll };
+      }
+      // Fallback geometry estimation
+      const roll = Math.atan2(lm[263].y - lm[33].y, lm[263].x - lm[33].x) * (180 / Math.PI);
+      const midEyeX = (lm[33].x + lm[263].x) / 2;
+      const yaw = (lm[1].x - midEyeX) * 120;
+      return { yaw, pitch: 0, roll };
+    }
+
+    function computeFaceMetrics(lm, w, h) {
+      const pt = (i) => ({ x: lm[i].x * w, y: lm[i].y * h });
+
+      // 1. Five Eyes (234, 33, 133, 362, 263, 454)
+      const x234 = pt(234).x, x33 = pt(33).x, x133 = pt(133).x;
+      const x362 = pt(362).x, x263 = pt(263).x, x454 = pt(454).x;
+      const segs = [
+        Math.abs(x33 - x234),
+        Math.abs(x133 - x33),
+        Math.abs(x362 - x133),
+        Math.abs(x263 - x362),
+        Math.abs(x454 - x263)
+      ];
+      const avgEye = (segs[1] + segs[3]) / 2 || 1;
+      const fiveEyesRatios = segs.map(s => +(s / avgEye).toFixed(2));
+      const fiveEyesDev = fiveEyesRatios.reduce((acc, r) => acc + Math.abs(r - 1), 0) / 5;
+      const fiveEyesScore = Math.max(55, Math.min(99, Math.round(100 - fiveEyesDev * 48)));
+
+      // 2. Three Courts (10, 9, 2, 152)
+      const y10 = pt(10).y, y9 = pt(9).y, y2 = pt(2).y, y152 = pt(152).y;
+      const upper = Math.abs(y9 - y10);
+      const middle = Math.abs(y2 - y9);
+      const lower = Math.abs(y152 - y2);
+      const totalH = upper + middle + lower || 1;
+      const threeCourtsPct = [
+        +(upper / totalH * 100).toFixed(1),
+        +(middle / totalH * 100).toFixed(1),
+        +(lower / totalH * 100).toFixed(1)
+      ];
+      const threeCourtsDev = threeCourtsPct.reduce((acc, p) => acc + Math.abs(p - 33.3), 0) / 3;
+      const threeCourtsScore = Math.max(55, Math.min(99, Math.round(100 - threeCourtsDev * 2.4)));
+
+      // 3. Symmetry (Midline 9 -> 152)
+      const m1 = pt(9), m2 = pt(152);
+      const dx = m2.x - m1.x, dy = m2.y - m1.y;
+      const lineLen = Math.hypot(dx, dy) || 1;
+      const distToMid = (p) => Math.abs(dy * p.x - dx * p.y + m2.x * m1.y - m2.y * m1.x) / lineLen;
+
+      const pairs = [[33, 263], [133, 362], [234, 454], [61, 291], [172, 397], [50, 280]];
+      const eyeSpan = Math.hypot(pt(263).x - pt(33).x, pt(263).y - pt(33).y) || 1;
+      let sumSq = 0;
+      pairs.forEach(([lIdx, rIdx]) => {
+        const dL = distToMid(pt(lIdx));
+        const dR = distToMid(pt(rIdx));
+        const diff = (dL - dR) / eyeSpan;
+        sumSq += diff * diff;
+      });
+      const rmse = Math.sqrt(sumSq / pairs.length);
+      const symmetryScore = Math.max(60, Math.min(99, Math.round(100 - rmse * 220)));
+
+      // 4. Face Aspect Ratio (Height / Cheek Width)
+      const cheekW = Math.hypot(pt(454).x - pt(234).x, pt(454).y - pt(234).y) || 1;
+      const aspectRatio = +(totalH / cheekW).toFixed(2); // Classic oval ~1.35 - 1.45
+      const aspectDev = Math.abs(aspectRatio - 1.38);
+      const aspectScore = Math.max(60, Math.min(99, Math.round(100 - aspectDev * 60)));
+
+      const overallScore = Math.round(
+        fiveEyesScore * 0.30 +
+        threeCourtsScore * 0.30 +
+        symmetryScore * 0.25 +
+        aspectScore * 0.15
+      );
+
+      // Constructive tips
+      const tips = [];
+      if (threeCourtsPct[0] > 36) tips.push('上庭比例略為舒展，可嘗試法式瀏海或八字瀏海修飾額頭視覺高度。');
+      else if (threeCourtsPct[2] > 36) tips.push('下庭線條較具存在感，妝容重點可放在眉眼與腮紅橫向提亮，平衡視覺重心。');
+      else tips.push('三庭比例相當均衡，適合多數經典髮型與自然裸妝風格。');
+
+      if (fiveEyesRatios[2] > 1.15) tips.push('眼距略寬，具柔和親和感；眼妝可稍微加強眼頭微開與鼻影山根銜接。');
+      else if (fiveEyesRatios[2] < 0.88) tips.push('眼距偏集中，五官立體度佳；眼線可向眼尾自然拉長以放大橫向比例。');
+      else tips.push('五眼橫向間距協調，正面鏡頭與 15° 微側拍皆能呈現極佳立體感。');
+
+      if (symmetryScore >= 90) tips.push('臉部左右對稱度表現優異，非常適合中分髮型與正面特寫構圖。');
+      else tips.push('可透過微側 10°~15° 找尋慣用側臉角度，並搭配柔和側光提升立體對稱感。');
+
+      return {
+        overallScore,
+        breakdown: [
+          { label: '五眼比例 (理想 1:1:1:1:1)', value: fiveEyesRatios.join(' : '), score: fiveEyesScore },
+          { label: '三庭比例 (理想 33:33:33%)', value: `${threeCourtsPct[0]}% : ${threeCourtsPct[1]}% : ${threeCourtsPct[2]}%`, score: threeCourtsScore },
+          { label: '臉部左右對稱度', value: `${symmetryScore}%`, score: symmetryScore },
+          { label: '臉型長寬比 (鵝蛋臉參考 1.38)', value: `${aspectRatio} : 1`, score: aspectScore }
+        ],
+        tips
+      };
+    }
+
+    function computeBodyMetrics(lm, w, h) {
+      const pt = (i) => ({ x: lm[i].x * w, y: lm[i].y * h, v: lm[i].visibility || 0 });
+
+      // Estimate head top and chin from eyes (2,5) and mouth (9,10)
+      const eyeY = (pt(2).y + pt(5).y) / 2;
+      const mouthY = (pt(9).y + pt(10).y) / 2;
+      const shoulderY = (pt(11).y + pt(12).y) / 2;
+      const eyeToMouth = Math.max(Math.abs(mouthY - eyeY), Math.abs(shoulderY - eyeY) * 0.28);
+
+      const headTopY = eyeY - eyeToMouth * 1.45;
+      const chinY = mouthY + eyeToMouth * 0.65;
+      const headHeight = Math.max(10, chinY - headTopY);
+
+      // Foot bottom (heels 29,30 fallback to ankles 27,28)
+      const leftFootY = pt(29).v > 0.35 ? pt(29).y : pt(27).y;
+      const rightFootY = pt(30).v > 0.35 ? pt(30).y : pt(28).y;
+      const footY = (leftFootY + rightFootY) / 2;
+
+      const totalBodyHeight = Math.max(headHeight * 3, footY - headTopY);
+      const headToBody = +(totalBodyHeight / headHeight).toFixed(2);
+      const htbScore = Math.max(60, Math.min(99, Math.round(100 - Math.abs(headToBody - 7.5) * 14)));
+
+      // Upper vs Lower Body (Hip midpoint 23, 24)
+      const hipY = (pt(23).y + pt(24).y) / 2;
+      const upperH = Math.max(1, hipY - headTopY);
+      const lowerH = Math.max(1, footY - hipY);
+      const upperPct = +(upperH / (upperH + lowerH) * 100).toFixed(1);
+      const lowerPct = +(lowerH / (upperH + lowerH) * 100).toFixed(1);
+      const ulScore = Math.max(60, Math.min(99, Math.round(100 - Math.abs(lowerPct - 55) * 3)));
+
+      // Shoulder to Hip Width Ratio (11-12 vs 23-24)
+      const shoulderW = Math.hypot(pt(12).x - pt(11).x, pt(12).y - pt(11).y) || 1;
+      const hipW = Math.hypot(pt(24).x - pt(23).x, pt(24).y - pt(23).y) || 1;
+      const shRatio = +(shoulderW / hipW).toFixed(2);
+      const shScore = Math.max(65, Math.min(99, Math.round(100 - Math.abs(shRatio - 1.35) * 45)));
+
+      const overallScore = Math.round(htbScore * 0.45 + ulScore * 0.35 + shScore * 0.20);
+
+      const tips = [];
+      if (headToBody >= 7.2) tips.push(`頭身比達 ${headToBody} 頭身，整體修長感佳，長版大衣與俐落垂墜感單品都能輕鬆駕馭。`);
+      else tips.push(`目前量測約 ${headToBody} 頭身，穿搭上可善用「高腰線」與同色系延伸技巧，瞬間拉長視覺比例。`);
+
+      if (lowerPct < 52) tips.push('建議選擇短版上衣搭配高腰落地褲，並將拍攝鏡頭高度置於腰部水平位置。');
+      else tips.push('下身比例線條流暢，平底鞋與簡約直筒剪裁即能展現良好身形優勢。');
+
+      tips.push('全身拍攝時請確保手機與地面垂直，並距離人物約 2.5~3 公尺以消除廣角邊緣畸變。');
+
+      return {
+        overallScore,
+        headTopY,
+        chinY,
+        footY,
+        headHeight,
+        breakdown: [
+          { label: '全身頭身比 (黃金參考 7.5 頭身)', value: `${headToBody} 頭身`, score: htbScore },
+          { label: '上下身比例 (髖部為界)', value: `${upperPct}% : ${lowerPct}%`, score: ulScore },
+          { label: '肩寬與髖寬比例', value: `${shRatio} : 1`, score: shScore }
+        ],
+        tips
+      };
+    }
+
+    // ==========================================
+    // 6. Capture Snapshot & Photo Upload
+    // ==========================================
+    window.captureAndAnalyze = async function() {
+      if (!state.stream || !state.modelsReady) return;
+      if (!state.latestLandmarks) {
+        showToast(state.analysisMode === 'face' ? '畫面中未偵測到完整人臉' : '畫面中未偵測到完整全身');
+        return;
+      }
+
+      // Capture current video frame to offscreen canvas
+      const snapCanvas = document.createElement('canvas');
+      snapCanvas.width = videoEl.videoWidth;
+      snapCanvas.height = videoEl.videoHeight;
+      const sCtx = snapCanvas.getContext('2d');
+      const isMirrored = state.facingMode === 'user';
+
+      if (isMirrored) {
+        sCtx.translate(snapCanvas.width, 0);
+        sCtx.scale(-1, 1);
+      }
+      sCtx.drawImage(videoEl, 0, 0, snapCanvas.width, snapCanvas.height);
+
+      // Mirror landmarks if front camera so they align with mirrored snapshot
+      const alignedLandmarks = state.latestLandmarks.map(pt => ({
+        ...pt,
+        x: isMirrored ? 1 - pt.x : pt.x
+      }));
+
+      generateReport(snapCanvas, alignedLandmarks, state.analysisMode, true);
+    };
+
+    window.handlePhotoUpload = async function(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      if (!state.modelsReady) {
+        showToast('請等待 AI 模型載入完成');
+        return;
+      }
+
+      const img = new Image();
+      img.onload = async () => {
+        try {
+          await ensureRunningMode('IMAGE');
+          let landmarks = null;
+
+          if (state.analysisMode === 'face') {
+            const res = state.faceLandmarker.detect(img);
+            if (res.faceLandmarks && res.faceLandmarks.length > 0) {
+              landmarks = res.faceLandmarks[0];
+            }
+          } else {
+            const res = state.poseLandmarker.detect(img);
+            if (res.landmarks && res.landmarks.length > 0) {
+              landmarks = res.landmarks[0];
+            }
+          }
+
+          if (!landmarks) {
+            showToast(state.analysisMode === 'face' ? '照片中未偵測到清晰人臉' : '照片中未偵測到全身骨架');
+            await ensureRunningMode('VIDEO');
+            return;
+          }
+
+          const snapCanvas = document.createElement('canvas');
+          snapCanvas.width = img.naturalWidth;
+          snapCanvas.height = img.naturalHeight;
+          snapCanvas.getContext('2d').drawImage(img, 0, 0);
+
+          generateReport(snapCanvas, landmarks, state.analysisMode, false);
+          await ensureRunningMode('VIDEO');
+        } catch (err) {
+          console.error(err);
+          showToast('照片分析失敗，請換一張清晰照片重試');
+        }
+      };
+      img.src = URL.createObjectURL(file);
+      event.target.value = '';
+    };
+
+    function generateReport(sourceCanvas, landmarks, mode, isVerifiedCamera) {
+      const w = sourceCanvas.width;
+      const h = sourceCanvas.height;
+      const metrics = mode === 'face'
+        ? computeFaceMetrics(landmarks, w, h)
+        : computeBodyMetrics(landmarks, w, h);
+
+      state.report = {
+        mode,
+        isVerifiedCamera,
+        timestamp: new Date().toLocaleString('zh-TW', { hour12: false }),
+        sourceCanvas,
+        landmarks,
+        metrics
+      };
+
+      // Populate Report UI
+      document.getElementById('reportEmptyState').classList.add('hidden');
+      document.getElementById('reportContent').classList.remove('hidden');
+
+      const badge = document.getElementById('reportVerifyBadge');
+      if (isVerifiedCamera) {
+        badge.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-semibold bg-sage/15 text-sage mb-2';
+        badge.textContent = '● 原相機即時認證';
+      } else {
+        badge.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-semibold bg-gold/20 text-[#9A742B] mb-2';
+        badge.textContent = '▲ 相簿匯入（未經原相機防偽）';
+      }
+
+      document.getElementById('reportTitle').textContent = mode === 'face' ? '五官黃金比例分析報告' : '全身頭身比分析報告';
+      document.getElementById('reportTimestamp').textContent = `量測時間：${state.report.timestamp}`;
+      document.getElementById('reportScore').textContent = metrics.overallScore;
+
+      // Render Breakdown Bars
+      const listEl = document.getElementById('metricsBreakdownList');
+      listEl.innerHTML = metrics.breakdown.map(item => `
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between text-xs">
+            <span class="text-taupeLight font-medium">${item.label}</span>
+            <span class="text-taupe font-semibold">${item.value}</span>
+          </div>
+          <div class="w-full h-2 rounded-full bg-warmbg overflow-hidden">
+            <div class="h-full rounded-full transition-all duration-700 ${item.score >= 85 ? 'bg-sage' : 'bg-gold'}" style="width: ${item.score}%"></div>
+          </div>
+        </div>
+      `).join('');
+
+      // Render Tips
+      const tipsEl = document.getElementById('stylingTipsList');
+      tipsEl.innerHTML = metrics.tips.map(t => `<li>${t}</li>`).join('');
+
+      document.getElementById('reportBadgeDot').classList.remove('hidden');
+      renderReportCanvas();
+      switchTab('report');
+      showToast('分析報告已生成');
+    }
+
+    // ==========================================
+    // 7. Canvas Drawing (Live Overlay & Report)
+    // ==========================================
+    function drawLiveFaceOverlay(ctx, lm, w, h, isMirrored, ok) {
+      const px = (i) => (isMirrored ? (1 - lm[i].x) : lm[i].x) * w;
+      const py = (i) => lm[i].y * h;
+
+      ctx.save();
+      ctx.strokeStyle = ok ? 'rgba(94, 130, 107, 0.85)' : 'rgba(194, 155, 86, 0.85)';
+      ctx.lineWidth = Math.max(1.5, w * 0.003);
+
+      // Midline
+      ctx.beginPath();
+      ctx.moveTo(px(10), py(10));
+      ctx.lineTo(px(152), py(152));
+      ctx.stroke();
+
+      // Key points
+      const keyPts = [10, 9, 2, 152, 234, 33, 133, 362, 263, 454];
+      ctx.fillStyle = '#FFFFFF';
+      keyPts.forEach(i => {
+        ctx.beginPath();
+        ctx.arc(px(i), py(i), Math.max(2.5, w * 0.005), 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.restore();
+    }
+
+    function drawLiveBodyOverlay(ctx, lm, w, h, isMirrored) {
+      const px = (i) => (isMirrored ? (1 - lm[i].x) : lm[i].x) * w;
+      const py = (i) => lm[i].y * h;
+      const connections = [[11,12],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28]];
+
+      ctx.save();
+      ctx.strokeStyle = 'rgba(194, 155, 86, 0.9)';
+      ctx.lineWidth = Math.max(2, w * 0.004);
+      connections.forEach(([a, b]) => {
+        ctx.beginPath();
+        ctx.moveTo(px(a), py(a));
+        ctx.lineTo(px(b), py(b));
+        ctx.stroke();
+      });
+      ctx.restore();
+    }
+
+    window.renderReportCanvas = function() {
+      if (!state.report) return;
+      const { sourceCanvas, landmarks, mode, metrics } = state.report;
+      const showGuides = document.getElementById('toggleGuidesCheck').checked;
+
+      reportCanvas.width = sourceCanvas.width;
+      reportCanvas.height = sourceCanvas.height;
+      reportCtx.drawImage(sourceCanvas, 0, 0);
+
+      if (!showGuides) return;
+
+      const w = reportCanvas.width;
+      const h = reportCanvas.height;
+      const pt = (i) => ({ x: landmarks[i].x * w, y: landmarks[i].y * h });
+
+      reportCtx.save();
+      const lw = Math.max(2, w * 0.003);
+      reportCtx.lineWidth = lw;
+
+      if (mode === 'face') {
+        // Three Courts horizontal lines (10, 9, 2, 152)
+        const leftX = pt(234).x - w * 0.06;
+        const rightX = pt(454).x + w * 0.06;
+        reportCtx.strokeStyle = 'rgba(194, 155, 86, 0.92)';
+        reportCtx.setLineDash([lw * 3, lw * 2]);
+        [10, 9, 2, 152].forEach(idx => {
+          const y = pt(idx).y;
+          reportCtx.beginPath();
+          reportCtx.moveTo(leftX, y);
+          reportCtx.lineTo(rightX, y);
+          reportCtx.stroke();
+        });
+
+        // Five Eyes vertical lines (234, 33, 133, 362, 263, 454)
+        const topY = pt(10).y - h * 0.03;
+        const botY = pt(152).y + h * 0.03;
+        reportCtx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
+        [234, 33, 133, 362, 263, 454].forEach(idx => {
+          const x = pt(idx).x;
+          reportCtx.beginPath();
+          reportCtx.moveTo(x, topY);
+          reportCtx.lineTo(x, botY);
+          reportCtx.stroke();
+        });
+
+        // Midline (9 -> 152)
+        reportCtx.setLineDash([]);
+        reportCtx.strokeStyle = 'rgba(94, 130, 107, 0.95)';
+        reportCtx.beginPath();
+        reportCtx.moveTo(pt(10).x, pt(10).y);
+        reportCtx.lineTo(pt(152).x, pt(152).y);
+        reportCtx.stroke();
+      } else {
+        // Body Skeleton & Head-Unit Grid
+        const connections = [[11,12],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28]];
+        reportCtx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+        connections.forEach(([a, b]) => {
+          reportCtx.beginPath();
+          reportCtx.moveTo(pt(a).x, pt(a).y);
+          reportCtx.lineTo(pt(b).x, pt(b).y);
+          reportCtx.stroke();
+        });
+
+        // Head-unit horizontal ruler lines
+        reportCtx.strokeStyle = 'rgba(194, 155, 86, 0.9)';
+        reportCtx.setLineDash([lw * 3, lw * 2]);
+        for (let y = metrics.headTopY; y <= metrics.footY + 5; y += metrics.headHeight) {
+          reportCtx.beginPath();
+          reportCtx.moveTo(w * 0.1, y);
+          reportCtx.lineTo(w * 0.9, y);
+          reportCtx.stroke();
+        }
+      }
+
+      // Subtle Watermark Badge
+      reportCtx.setLineDash([]);
+      const fontSize = Math.max(14, Math.round(w * 0.028));
+      reportCtx.font = `600 ${fontSize}px Inter, sans-serif`;
+      reportCtx.fillStyle = 'rgba(58, 51, 46, 0.78)';
+      const badgeW = fontSize * 12.5;
+      const badgeH = fontSize * 2;
+      reportCtx.fillRect(w * 0.04, h - badgeH - w * 0.04, badgeW, badgeH);
+      reportCtx.fillStyle = '#FFFFFF';
+      reportCtx.fillText(`ProPortion · Index ${metrics.overallScore}`, w * 0.04 + fontSize * 0.7, h - w * 0.04 - fontSize * 0.65);
+
+      reportCtx.restore();
+    };
+
+    // ==========================================
+    // 8. Export & Copy Utilities
+    // ==========================================
+    window.downloadReportCard = function() {
+      if (!state.report) return;
+      const link = document.createElement('a');
+      link.download = `ProPortion_Report_${Date.now()}.png`;
+      link.href = reportCanvas.toDataURL('image/png');
+      link.click();
+      showToast('已開始下載分析圖卡');
+    };
+
+    window.downloadStandaloneHtml = function() {
+      const htmlContent = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+      const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'proportion_app.html';
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('已匯出完整獨立檔案 proportion_app.html');
+    };
+
+    window.copyCapacitorGuide = function() {
+      const text = document.getElementById('capacitorCode').innerText;
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('已複製 Capacitor 打包指令');
+      } catch (err) {
+        showToast('複製失敗，請手動選取複製');
+      }
+      document.body.removeChild(ta);
+    };
+
+    // Boot AI models on load
+    window.addEventListener('DOMContentLoaded', () => {
+      initModels();
+    });
+  </script>
+</body>
+</html>
